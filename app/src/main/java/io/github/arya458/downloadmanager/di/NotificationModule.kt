@@ -23,6 +23,7 @@ object NotificationModule {
     fun provideNotificationBuilder(@ApplicationContext context: Context): NotificationCompat.Builder {
         return NotificationCompat.Builder(context, "download_channel")
             .setContentTitle("Downloading")
+            .setOnlyAlertOnce(true)
             .setSmallIcon(R.drawable.ic_download)
             .setOngoing(true)
     }
