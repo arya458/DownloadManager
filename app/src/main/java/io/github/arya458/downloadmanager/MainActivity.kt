@@ -1,12 +1,15 @@
 package io.github.arya458.downloadmanager
 
 import android.Manifest
+import android.content.Intent
 import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -33,6 +36,30 @@ class MainActivity : ComponentActivity() {
         setContent {
             val settingsViewModel: SettingsViewModel = hiltViewModel()
             val theme by settingsViewModel.theme.collectAsState()
+            val firstRun by settingsViewModel.firstRun.collectAsState()
+            val isPathSelected by settingsViewModel.isPathSelected.collectAsState()
+
+            val directoryPicker = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.OpenDocumentTree(),
+                onResult = { uri ->
+                    uri?.let {
+                        val takeFlags: Int = Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                                Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                        contentResolver.takePersistableUriPermission(it, takeFlags)
+                        settingsViewModel.setDownloadPath(it.toString())
+                        settingsViewModel.setFirstRun(false)
+                    }
+                }
+            )
+
+            LaunchedEffect(firstRun,isPathSelected) {
+                isPathSelected?.let {
+                    if (!it)
+                        if (firstRun) {
+                            directoryPicker.launch(null)
+                        }
+                }
+            }
 
             DownloadManagerTheme(
                 darkTheme = isSystemInDarkTheme(),

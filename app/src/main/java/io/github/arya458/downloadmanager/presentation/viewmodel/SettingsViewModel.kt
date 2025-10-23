@@ -14,6 +14,18 @@ class SettingsViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository
 ) : ViewModel() {
 
+    val firstRun = settingsRepository.firstRun.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = true
+    )
+
+    val isPathSelected = settingsRepository.isPathSelected.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.Eagerly,
+        initialValue = null
+    )
+
     val theme = settingsRepository.theme.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
@@ -32,6 +44,12 @@ class SettingsViewModel @Inject constructor(
         initialValue = null
     )
 
+    fun setFirstRun(firstRun: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setFirstRun(firstRun)
+        }
+    }
+
     fun setTheme(theme: Int) {
         viewModelScope.launch {
             settingsRepository.setTheme(theme)
@@ -49,4 +67,5 @@ class SettingsViewModel @Inject constructor(
             settingsRepository.setDownloadPath(path)
         }
     }
+
 }
