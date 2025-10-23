@@ -15,6 +15,7 @@ import io.github.arya458.downloadmanager.domain.usecase.DeleteDownloadUseCase
 import io.github.arya458.downloadmanager.domain.usecase.GetDownloadInfoUseCase
 import io.github.arya458.downloadmanager.domain.usecase.GetDownloadUseCase
 import io.github.arya458.downloadmanager.domain.usecase.GetDownloadsUseCase
+import io.github.arya458.downloadmanager.domain.usecase.UpdateDownloadUseCase
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -24,6 +25,7 @@ class DownloadViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val getDownloadsUseCase: GetDownloadsUseCase,
     private val addDownloadUseCase: AddDownloadUseCase,
+    private val updateDownloadUseCase: UpdateDownloadUseCase,
     private val deleteDownloadUseCase: DeleteDownloadUseCase,
     private val getDownloadUseCase: GetDownloadUseCase,
     private val getDownloadInfoUseCase: GetDownloadInfoUseCase
@@ -73,12 +75,51 @@ class DownloadViewModel @Inject constructor(
         }
     }
 
+    fun updateDownloadState(download: Download, state: DownloadStatus) {
+        viewModelScope.launch {
+            _downloads.update {
+                downloads.value.map {
+                    if (download.id == it.id) {
+                        val temp =it.copy(status = state)
+                        updateDownloadUseCase(temp)
+                        temp
+                    } else
+                        it
+                }
+            }
+        }
+    }
+
     fun startDownload(download: Download) {
         Log.d(TAG, "Starting download for ID: ${download.id}, URL: ${download.url}")
-        val intent = Intent(context, DownloadService::class.java).apply {
-            putExtra("DOWNLOAD_ID", download.id)
+        if (!downloads.value.any { it.status == DownloadStatus.DOWNLOADING })
+            if (downloads.value.any { it.status == DownloadStatus.QUEUED }) {
+                val intent = Intent(context, DownloadService::class.java).apply {
+                    putExtra("DOWNLOAD_ID", download.id)
+                }
+                context.startService(intent)
+                updateDownloadState(download, DownloadStatus.DOWNLOADING)
+            }
+    }
+
+    fun pauseDownload(download: Download) {
+        if (download.status == DownloadStatus.DOWNLOADING) {
+            Log.d(TAG, "pause download for ID: ${download.id}, URL: ${download.url}")
+            val intent = Intent(context, DownloadService::class.java).apply {
+                putExtra("PAUSE_ID", download.id)
+            }
+            context.startService(intent)
         }
-        context.startService(intent)
+    }
+
+    fun resumeDownload(download: Download) {
+        if (download.status == DownloadStatus.PAUSED) {
+            Log.d(TAG, "resume download for ID: ${download.id}, URL: ${download.url}")
+            val intent = Intent(context, DownloadService::class.java).apply {
+                putExtra("RESUME_ID", download.id)
+            }
+            context.startService(intent)
+        }
     }
 
     fun deleteDownload(id: Long) {

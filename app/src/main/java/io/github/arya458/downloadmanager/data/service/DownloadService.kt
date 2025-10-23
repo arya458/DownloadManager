@@ -43,6 +43,7 @@ class DownloadService : Service() {
     private val scope = CoroutineScope(Dispatchers.IO)
     private val tag = "DownloadManagerApp"
     private var lastNotifiedProgress = -1
+    private var lastUpdateTime = 0L
 
     override fun onCreate() {
         super.onCreate()
@@ -55,6 +56,8 @@ class DownloadService : Service() {
         startForeground(1, notificationBuilder.build())
 
         val downloadId = intent?.getLongExtra("DOWNLOAD_ID", -1L) ?: -1L
+        val pauseId = intent?.getLongExtra("PAUSE_ID", -1L) ?: -1L
+        val resumeId = intent?.getLongExtra("RESUME_ID", -1L) ?: -1L
 
         if (downloadId != -1L) {
             Log.d(tag, "Starting download for ID: $downloadId")
@@ -69,8 +72,10 @@ class DownloadService : Service() {
                         numParts = numParts,
                         onProgress = {
                             val progress = (it * 100).toInt()
-                            if (progress > lastNotifiedProgress) {
+                            val currentTime = System.currentTimeMillis()
+                            if (progress > lastNotifiedProgress && currentTime - lastUpdateTime > 1000) {
                                 lastNotifiedProgress = progress
+                                lastUpdateTime = currentTime
                                 val updatedNotification = notificationBuilder
                                     .setContentText("Downloading: $progress%")
                                     .setProgress(100, progress, false)
